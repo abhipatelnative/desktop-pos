@@ -1,0 +1,4223 @@
+openapi: 3.0.0
+info:
+  title: Meadow De Jalsa POS API
+  description: |
+    RESTful API for the Point of Sale (POS) system.
+    
+    ## Authentication
+    Most endpoints require Bearer token authentication. Include the token in the Authorization header:
+    ```
+    Authorization: Bearer <your-access-token>
+    ```
+    
+    ## Base URL
+    All endpoints are prefixed with `/api/pos`
+    
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@meadodejalsa.com
+
+servers:
+  - url: http://192.168.29.125:3002/api/pos
+    description: Development server
+  - url: https://api.meadodejalsa.com/api/pos
+    description: Production server
+
+tags:
+  - name: Restaurants
+    description: Restaurant management operations
+  - name: POS Users
+    description: POS user management
+  - name: Kitchen Departments
+    description: Kitchen department management
+  - name: Printers
+    description: Printer configuration and management
+  - name: Authentication
+    description: POS login and authentication
+  - name: Orders
+    description: Order management and creation
+  - name: KOT
+    description: Kitchen Order Ticket management
+  - name: Email
+    description: Email notification operations
+  - name: Kitchen
+    description: Kitchen configuration and management
+  - name: Areas
+    description: Restaurant area management
+  - name: Sections
+    description: Section management within areas
+  - name: Tables
+    description: Table management and hierarchy
+  - name: Menu Categories
+    description: Menu category management
+  - name: Menu Items
+    description: Menu item management
+  - name: Item Variants
+    description: Menu item variant management
+  - name: Item Addons
+    description: Menu item addon management
+  - name: Item Addon Mapping
+    description: Link/unlink addons to menu items
+  - name: Image Upload
+    description: Image upload for menu items and categories
+  - name: System
+    description: System health and test endpoints
+
+paths:
+  # ============================================
+  # RESTAURANT ROUTES
+  # ============================================
+  /restaurants:
+    get:
+      tags:
+        - Restaurants
+      summary: Get all restaurants
+      description: Retrieve a list of restaurants with optional filters
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search by name or code
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+          description: Filter by active status
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+          description: Page number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+          description: Items per page
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Restaurant'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      tags:
+        - Restaurants
+      summary: Create a new restaurant
+      description: Create a new restaurant with all required details
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantInput'
+      responses:
+        '201':
+          description: Restaurant created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Restaurant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /restaurants/{id}:
+    get:
+      tags:
+        - Restaurants
+      summary: Get restaurant by ID
+      description: Retrieve a single restaurant by its ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Restaurant ID
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Restaurant'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    put:
+      tags:
+        - Restaurants
+      summary: Update restaurant
+      description: Update restaurant details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantInput'
+      responses:
+        '200':
+          description: Restaurant updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Restaurant'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags:
+        - Restaurants
+      summary: Delete restaurant
+      description: Soft delete a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Restaurant deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================
+  # POS USER ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/pos-users:
+    get:
+      tags:
+        - POS Users
+      summary: Get POS users for a restaurant
+      description: Retrieve all POS users assigned to a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/POSUser'
+
+    post:
+      tags:
+        - POS Users
+      summary: Create POS user
+      description: Create a new POS user for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/POSUserInput'
+      responses:
+        '201':
+          description: POS user created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/POSUser'
+
+  /pos-users/{id}:
+    put:
+      tags:
+        - POS Users
+      summary: Update POS user
+      description: Update POS user details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/POSUserInput'
+      responses:
+        '200':
+          description: POS user updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/POSUser'
+
+  /users/search:
+    get:
+      tags:
+        - POS Users
+      summary: Search users
+      description: Search for system users by name or email to add them to POS
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Search query (name or email)
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        first_name:
+                          type: string
+                        last_name:
+                          type: string
+                        email:
+                          type: string
+                        phone:
+                          type: string
+
+  /users/create:
+    post:
+      tags:
+        - POS Users
+      summary: Create system user
+      description: Create a new system user (Auth + Public) to be added to POS
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - first_name
+                - last_name
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                phone:
+                  type: string
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/POSUser'
+
+  # ============================================
+  # AUTHENTICATION ROUTES
+  # ============================================
+  /login:
+    post:
+      tags:
+        - Authentication
+      summary: POS Login
+      description: Login to POS system with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      user_id:
+                        type: string
+                        format: uuid
+                      email:
+                        type: string
+                      role:
+                        type: string
+                      restaurants:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/UserRestaurant'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /captain-login:
+    post:
+      tags:
+        - Authentication
+      summary: Captain Login
+      description: Login to POS system with email and password. Only users with CAPTAIN role can login through this endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: captain@example.com
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: Captain login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                    example: Captain login successful
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          email:
+                            type: string
+                          first_name:
+                            type: string
+                          last_name:
+                            type: string
+                          role:
+                            type: string
+                          pos_role:
+                            type: string
+                            example: CAPTAIN
+                      access_token:
+                        type: string
+                      refresh_token:
+                        type: string
+                      restaurants:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            pos_user_id:
+                              type: string
+                              format: uuid
+                            restaurant_id:
+                              type: string
+                              format: uuid
+                            pos_role:
+                              type: string
+                              example: CAPTAIN
+                            restaurant:
+                              $ref: '#/components/schemas/Restaurant'
+                            permissions:
+                              type: object
+                              properties:
+                                can_access_reports:
+                                  type: boolean
+                                can_modify_orders:
+                                  type: boolean
+                                can_apply_discounts:
+                                  type: boolean
+                                can_void_items:
+                                  type: boolean
+                                can_settle_bills:
+                                  type: boolean
+                                can_view_all_orders:
+                                  type: boolean
+                                max_discount_percentage:
+                                  type: number
+                                max_discount_amount:
+                                  type: number
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Access denied - user does not have CAPTAIN role
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  error:
+                    type: string
+                    example: Access denied. Only users with CAPTAIN role can login through this endpoint.
+
+  /restaurants/{restaurantId}/validate-pin:
+    post:
+      tags:
+        - Authentication
+      summary: Validate PIN
+      description: Validate PIN code for quick login
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - pin_code
+              properties:
+                pin_code:
+                  type: string
+                  example: "1234"
+      responses:
+        '200':
+          description: PIN validated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/POSUser'
+
+  /users/{userId}/restaurants:
+    get:
+      tags:
+        - Authentication
+      summary: Get user's restaurants
+      description: Get all restaurants accessible to a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserRestaurant'
+
+  # ============================================
+  # KITCHEN DEPARTMENTS ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/kitchen-departments:
+    get:
+      tags:
+        - Kitchen Departments
+      summary: Get kitchen departments
+      description: Get all kitchen departments for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: kitchen_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by kitchen ID
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+          description: Filter by active status
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KitchenDepartment'
+
+    post:
+      tags:
+        - Kitchen Departments
+      summary: Create kitchen department
+      description: Create a new kitchen department
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KitchenDepartmentInput'
+      responses:
+        '201':
+          description: Department created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/KitchenDepartment'
+
+  /kitchen-departments/{id}:
+    get:
+      tags:
+        - Kitchen Departments
+      summary: Get kitchen department by ID
+      description: Retrieve a single kitchen department with linked printers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/KitchenDepartment'
+
+    put:
+      tags:
+        - Kitchen Departments
+      summary: Update kitchen department
+      description: Update kitchen department details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KitchenDepartmentInput'
+      responses:
+        '200':
+          description: Department updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/KitchenDepartment'
+
+    delete:
+      tags:
+        - Kitchen Departments
+      summary: Delete kitchen department
+      description: Soft delete a kitchen department
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Department deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  /kitchen-departments/{departmentId}/printers:
+    post:
+      tags:
+        - Kitchen Departments
+      summary: Link printer to department
+      description: Link a printer to a kitchen department
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - printer_id
+              properties:
+                printer_id:
+                  type: string
+                  format: uuid
+                is_primary:
+                  type: boolean
+                  default: false
+                print_order:
+                  type: integer
+                  default: 1
+      responses:
+        '200':
+          description: Printer linked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+
+  /kitchen-departments/{departmentId}/printers/{printerId}:
+    delete:
+      tags:
+        - Kitchen Departments
+      summary: Unlink printer from department
+      description: Remove printer link from a kitchen department
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: printerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Printer unlinked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # PRINTERS ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/printers:
+    get:
+      tags:
+        - Printers
+      summary: Get printers
+      description: Get all printers for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+          description: Filter by active status
+        - name: is_kot_printer
+          in: query
+          schema:
+            type: boolean
+          description: Filter KOT printers
+        - name: is_bill_printer
+          in: query
+          schema:
+            type: boolean
+          description: Filter bill printers
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Printer'
+
+    post:
+      tags:
+        - Printers
+      summary: Create printer
+      description: Create a new printer configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrinterInput'
+      responses:
+        '201':
+          description: Printer created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Printer'
+
+  /printers/{id}:
+    get:
+      tags:
+        - Printers
+      summary: Get printer by ID
+      description: Retrieve a single printer with linked departments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Printer'
+
+    put:
+      tags:
+        - Printers
+      summary: Update printer
+      description: Update printer configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrinterInput'
+      responses:
+        '200':
+          description: Printer updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Printer'
+
+    delete:
+      tags:
+        - Printers
+      summary: Delete printer
+      description: Soft delete a printer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Printer deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  /printers/{id}/test:
+    post:
+      tags:
+        - Printers
+      summary: Test printer connection
+      description: Test printer connectivity and update status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Printer test initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      printer_id:
+                        type: string
+                        format: uuid
+                      connection_type:
+                        type: string
+                      is_online:
+                        type: boolean
+
+  # ============================================
+  # ORDER ROUTES
+  # ============================================
+  /orders/restaurants/{restaurantId}/orders:
+    post:
+      tags:
+        - Orders
+      summary: Create new order
+      description: Create a new order with items and optionally generate KOT
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      order:
+                        $ref: '#/components/schemas/Order'
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OrderItem'
+                      kots:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/KOT'
+
+    get:
+      tags:
+        - Orders
+      summary: Get orders
+      description: Get all orders for a restaurant with filters
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, CONFIRMED, PREPARING, READY, SERVED, COMPLETED, CANCELLED]
+        - name: table_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: order_type
+          in: query
+          schema:
+            type: string
+            enum: [DINE_IN, TAKEAWAY, DELIVERY]
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+
+  /orders/orders/{orderId}:
+    get:
+      tags:
+        - Orders
+      summary: Get order by ID
+      description: Get single order with items and KOTs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Order'
+
+  /orders/orders/{orderId}/status:
+    put:
+      tags:
+        - Orders
+      summary: Update order status
+      description: Update order status and emit Socket.IO event
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [PENDING, CONFIRMED, PREPARING, READY, SERVED, COMPLETED, CANCELLED]
+      responses:
+        '200':
+          description: Status updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Order'
+
+  # ============================================
+  # KOT ROUTES
+  # ============================================
+  /kots/generate:
+    post:
+      tags:
+        - KOT
+      summary: Generate KOT tickets
+      description: Generate KOT tickets from an order, grouped by department
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - orderId
+                - restaurantId
+              properties:
+                orderId:
+                  type: string
+                  format: uuid
+                restaurantId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: KOT tickets generated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KOT'
+
+  /kots/{kotId}/status:
+    put:
+      tags:
+        - KOT
+      summary: Update KOT status
+      description: Update KOT status and emit Socket.IO event
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: kotId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [PENDING, PRINTED, ACKNOWLEDGED, READY]
+      responses:
+        '200':
+          description: Status updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/KOT'
+
+  /kots/restaurants/{restaurantId}/pending:
+    get:
+      tags:
+        - KOT
+      summary: Get pending KOTs
+      description: Get all pending KOT tickets for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KOT'
+
+  # ============================================
+  # EMAIL ROUTES
+  # ============================================
+  /email/booking:
+    post:
+      tags:
+        - Email
+      summary: Send booking notification email
+      description: Send booking notification email to customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - to
+                - subject
+                - message
+              properties:
+                to:
+                  type: string
+                  format: email
+                subject:
+                  type: string
+                message:
+                  type: string
+      responses:
+        '200':
+          description: Email sent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # KITCHEN ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/kitchen:
+    get:
+      tags:
+        - Kitchen
+      summary: Get kitchen details
+      description: Get kitchen configuration for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Kitchen'
+
+    post:
+      tags:
+        - Kitchen
+      summary: Create or update kitchen
+      description: Create or update kitchen configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KitchenInput'
+      responses:
+        '200':
+          description: Kitchen updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Kitchen'
+
+    put:
+      tags:
+        - Kitchen
+      summary: Update kitchen
+      description: Update kitchen configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KitchenInput'
+      responses:
+        '200':
+          description: Kitchen updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Kitchen'
+
+  # ============================================
+  # AREAS ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/areas:
+    get:
+      tags:
+        - Areas
+      summary: Get areas
+      description: Get all areas for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Area'
+
+    post:
+      tags:
+        - Areas
+      summary: Create area
+      description: Create a new area
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AreaInput'
+      responses:
+        '201':
+          description: Area created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Area'
+
+  /areas/{id}:
+    get:
+      tags:
+        - Areas
+      summary: Get area by ID
+      description: Get single area details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Area'
+
+    put:
+      tags:
+        - Areas
+      summary: Update area
+      description: Update area details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AreaInput'
+      responses:
+        '200':
+          description: Area updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Area'
+
+    delete:
+      tags:
+        - Areas
+      summary: Delete area
+      description: Delete an area
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Area deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # SECTIONS ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/areas/{areaId}/sections:
+    get:
+      tags:
+        - Sections
+      summary: Get sections by area
+      description: Get all sections for an area
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Section'
+
+    post:
+      tags:
+        - Sections
+      summary: Create section
+      description: Create a new section in an area
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionInput'
+      responses:
+        '201':
+          description: Section created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Section'
+
+  /restaurants/{restaurantId}/sections:
+    get:
+      tags:
+        - Sections
+      summary: Get all sections
+      description: Get all sections for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Section'
+
+  /sections/{id}:
+    get:
+      tags:
+        - Sections
+      summary: Get section by ID
+      description: Get single section details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Section'
+
+    put:
+      tags:
+        - Sections
+      summary: Update section
+      description: Update section details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionInput'
+      responses:
+        '200':
+          description: Section updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Section'
+
+    delete:
+      tags:
+        - Sections
+      summary: Delete section
+      description: Delete a section
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Section deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # TABLES ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/tables:
+    get:
+      tags:
+        - Tables
+      summary: Get tables
+      description: Get all tables for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Table'
+
+  /restaurants/{restaurantId}/tables/hierarchy:
+    get:
+      tags:
+        - Tables
+      summary: Get tables hierarchy
+      description: |
+        Get complete hierarchical structure: Floors → Areas → Sections → Tables
+        Groups areas by floor_number and includes all nested data with order information.
+        Supports filtering at all levels (floors, areas, sections, tables).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Restaurant UUID
+        - name: is_active
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Filter active/inactive items (applies to all levels)
+        - name: floor_number
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Filter by floor number (e.g., 0 for Ground Floor, 1 for First Floor, -1 for Basement)
+        - name: area_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter by area UUID
+        - name: area_code
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by area code (e.g., GF-MAIN, FF-VIP)
+        - name: section_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter by section UUID
+        - name: section_code
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by section code (e.g., AC, NON-AC)
+        - name: table_status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [AVAILABLE, OCCUPIED, RESERVED, OUT_OF_ORDER]
+          description: Filter tables by status
+        - name: table_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter by table UUID
+      responses:
+        '200':
+          description: Successful response with hierarchical table structure
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        floor_number:
+                          type: integer
+                          description: Floor number (0 = Ground Floor, 1 = First Floor, etc.)
+                          example: 0
+                        floor_name:
+                          type: string
+                          description: Human-readable floor name
+                          example: "Ground Floor"
+                        areas:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                                example: "Ground Floor - Main Dining"
+                              code:
+                                type: string
+                                example: "GF-MAIN"
+                              floor_number:
+                                type: integer
+                              sections:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                    name:
+                                      type: string
+                                      example: "AC Section"
+                                    code:
+                                      type: string
+                                      example: "AC"
+                                    tables:
+                                      type: array
+                                      items:
+                                        $ref: '#/components/schemas/Table'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  error:
+                    type: string
+                    example: "Failed to fetch tables hierarchy"
+
+  /restaurants/{restaurantId}/areas/{areaId}/sections/{sectionId}/tables:
+    post:
+      tags:
+        - Tables
+      summary: Create table
+      description: Create a new table in a section
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sectionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableInput'
+      responses:
+        '201':
+          description: Table created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Table'
+
+  /tables/{id}:
+    get:
+      tags:
+        - Tables
+      summary: Get table by ID
+      description: Get single table details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Table'
+
+    put:
+      tags:
+        - Tables
+      summary: Update table
+      description: Update table details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableInput'
+      responses:
+        '200':
+          description: Table updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Table'
+
+    delete:
+      tags:
+        - Tables
+      summary: Delete table
+      description: Delete a table
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Table deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # MENU CATEGORIES ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/menu-categories:
+    get:
+      tags:
+        - Menu Categories
+      summary: Get menu categories
+      description: Get all menu categories for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MenuCategory'
+
+    post:
+      tags:
+        - Menu Categories
+      summary: Create menu category
+      description: Create a new menu category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuCategoryInput'
+      responses:
+        '201':
+          description: Menu category created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MenuCategory'
+
+  /menu-categories/{id}:
+    get:
+      tags:
+        - Menu Categories
+      summary: Get menu category by ID
+      description: Get single menu category details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MenuCategory'
+
+    put:
+      tags:
+        - Menu Categories
+      summary: Update menu category
+      description: Update menu category details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuCategoryInput'
+      responses:
+        '200':
+          description: Menu category updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MenuCategory'
+
+    delete:
+      tags:
+        - Menu Categories
+      summary: Delete menu category
+      description: Delete a menu category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Menu category deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # MENU ITEMS ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/menu-items:
+    get:
+      tags:
+        - Menu Items
+      summary: Get menu items
+      description: Get all menu items for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MenuItem'
+
+    post:
+      tags:
+        - Menu Items
+      summary: Create menu item
+      description: Create a new menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuItemInput'
+      responses:
+        '201':
+          description: Menu item created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MenuItem'
+
+  /menu-items/{id}:
+    get:
+      tags:
+        - Menu Items
+      summary: Get menu item by ID
+      description: Get single menu item details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MenuItem'
+
+    put:
+      tags:
+        - Menu Items
+      summary: Update menu item
+      description: Update menu item details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuItemInput'
+      responses:
+        '200':
+          description: Menu item updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MenuItem'
+
+    delete:
+      tags:
+        - Menu Items
+      summary: Delete menu item
+      description: Delete a menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Menu item deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # ITEM VARIANTS ROUTES
+  # ============================================
+  /menu-items/{itemId}/variants:
+    get:
+      tags:
+        - Item Variants
+      summary: Get item variants
+      description: Get all variants for a menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemVariant'
+
+    post:
+      tags:
+        - Item Variants
+      summary: Create item variant
+      description: Create a new variant for a menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemVariantInput'
+      responses:
+        '201':
+          description: Item variant created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ItemVariant'
+
+  /item-variants/{id}:
+    put:
+      tags:
+        - Item Variants
+      summary: Update item variant
+      description: Update item variant details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemVariantInput'
+      responses:
+        '200':
+          description: Item variant updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ItemVariant'
+
+    delete:
+      tags:
+        - Item Variants
+      summary: Delete item variant
+      description: Delete an item variant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Item variant deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # ITEM ADDONS ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/addons:
+    get:
+      tags:
+        - Item Addons
+      summary: Get item addons
+      description: Get all addons for a restaurant
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemAddon'
+
+    post:
+      tags:
+        - Item Addons
+      summary: Create item addon
+      description: Create a new addon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemAddonInput'
+      responses:
+        '201':
+          description: Item addon created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ItemAddon'
+
+  /addons/{id}:
+    get:
+      tags:
+        - Item Addons
+      summary: Get addon by ID
+      description: Get single addon details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ItemAddon'
+
+    put:
+      tags:
+        - Item Addons
+      summary: Update addon
+      description: Update addon details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemAddonInput'
+      responses:
+        '200':
+          description: Addon updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ItemAddon'
+
+    delete:
+      tags:
+        - Item Addons
+      summary: Delete addon
+      description: Delete an addon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Addon deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # ITEM ADDON MAPPING ROUTES
+  # ============================================
+  /menu-items/{itemId}/addons:
+    post:
+      tags:
+        - Item Addon Mapping
+      summary: Link addon to item
+      description: Link an addon to a menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - addon_id
+              properties:
+                addon_id:
+                  type: string
+                  format: uuid
+                is_required:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Addon linked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  /menu-items/{itemId}/addons/{addonId}:
+    delete:
+      tags:
+        - Item Addon Mapping
+      summary: Unlink addon from item
+      description: Remove addon link from a menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: addonId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Addon unlinked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # IMAGE UPLOAD ROUTES
+  # ============================================
+  /restaurants/{restaurantId}/menu-items/upload-image:
+    post:
+      tags:
+        - Image Upload
+      summary: Upload menu item image
+      description: Upload image for menu item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Image uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+
+  /restaurants/{restaurantId}/menu-categories/upload-image:
+    post:
+      tags:
+        - Image Upload
+      summary: Upload menu category image
+      description: Upload image for menu category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Image uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+
+  # ============================================
+  # PRINTER SYNC ROUTES
+  # ============================================
+  /printers/sync:
+    post:
+      tags:
+        - Printers
+      summary: Sync printers from agent
+      description: Sync printer information from print agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - restaurantId
+                - printers
+              properties:
+                restaurantId:
+                  type: string
+                  format: uuid
+                printers:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      ip_address:
+                        type: string
+                      mac_address:
+                        type: string
+                      name:
+                        type: string
+                      printer_type:
+                        type: string
+                      connection_type:
+                        type: string
+                      port:
+                        type: integer
+                      is_online:
+                        type: boolean
+      responses:
+        '200':
+          description: Printers synced successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        action:
+                          type: string
+                          enum: [created, updated, skipped]
+                        printer:
+                          type: string
+
+  /printers/{printerId}/test-print:
+    post:
+      tags:
+        - Printers
+      summary: Test print KOT
+      description: Send test print to a specific printer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: printerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Test print sent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+
+  # ============================================
+  # HEALTH CHECK ROUTES
+  # ============================================
+  /health:
+    get:
+      tags:
+        - System
+      summary: Health check
+      description: Check API health status
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: OK
+                  message:
+                    type: string
+                    example: API is running
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /test:
+    get:
+      tags:
+        - System
+      summary: Test endpoint
+      description: Simple test endpoint
+      responses:
+        '200':
+          description: Test successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Test route working!
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Bearer token authentication using Supabase access token
+
+  schemas:
+    Restaurant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        property_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        type:
+          type: string
+          enum: [FINE_DINING, QUICK_SERVICE, CASUAL_DINING, CAFE, BAR, CLOUD_KITCHEN]
+        description:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        pincode:
+          type: string
+        gstin:
+          type: string
+        fssai_number:
+          type: string
+        gst_percentage:
+          type: number
+          format: decimal
+        service_charge_percentage:
+          type: number
+          format: decimal
+        is_gst_inclusive:
+          type: boolean
+        is_gst_enabled:
+          type: boolean
+        is_service_charge_enabled:
+          type: boolean
+        logo_url:
+          type: string
+        banner_url:
+          type: string
+        opens_at:
+          type: string
+          format: time
+        closes_at:
+          type: string
+          format: time
+        currency:
+          type: string
+          default: INR
+        print_kot_on_save:
+          type: boolean
+        print_bill_on_settle:
+          type: boolean
+        kot_print_copies:
+          type: integer
+        bill_print_copies:
+          type: integer
+        invoice_prefix:
+          type: string
+        kot_prefix:
+          type: string
+        order_prefix:
+          type: string
+        is_active:
+          type: boolean
+        is_setup_complete:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Kitchen:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    KitchenInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+          default: true
+
+    Area:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AreaInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+          default: true
+
+    Section:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        area_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SectionInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+          default: true
+
+    Table:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        table_number:
+          type: string
+        name:
+          type: string
+        capacity:
+          type: integer
+        status:
+          type: string
+          enum: [AVAILABLE, OCCUPIED, RESERVED, OUT_OF_ORDER]
+        qr_code:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    TableInput:
+      type: object
+      required:
+        - table_number
+        - capacity
+      properties:
+        table_number:
+          type: string
+        name:
+          type: string
+        capacity:
+          type: integer
+        status:
+          type: string
+          enum: [AVAILABLE, OCCUPIED, RESERVED, OUT_OF_ORDER]
+          default: AVAILABLE
+        is_active:
+          type: boolean
+          default: true
+
+    TableHierarchy:
+      type: object
+      properties:
+        area:
+          $ref: '#/components/schemas/Area'
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              section:
+                $ref: '#/components/schemas/Section'
+              tables:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Table'
+
+    MenuCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        image_url:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    MenuCategoryInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        image_url:
+          type: string
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+          default: true
+
+    MenuItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        image_url:
+          type: string
+        base_price:
+          type: number
+          format: decimal
+        preparation_time:
+          type: integer
+        is_veg:
+          type: boolean
+        is_available:
+          type: boolean
+        sort_order:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    MenuItemInput:
+      type: object
+      required:
+        - category_id
+        - name
+        - base_price
+      properties:
+        category_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        image_url:
+          type: string
+        base_price:
+          type: number
+          format: decimal
+        preparation_time:
+          type: integer
+        is_veg:
+          type: boolean
+          default: true
+        is_available:
+          type: boolean
+          default: true
+        sort_order:
+          type: integer
+
+    ItemVariant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        item_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        price_modifier:
+          type: number
+          format: decimal
+        is_default:
+          type: boolean
+        is_available:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ItemVariantInput:
+      type: object
+      required:
+        - name
+        - price_modifier
+      properties:
+        name:
+          type: string
+        price_modifier:
+          type: number
+          format: decimal
+        is_default:
+          type: boolean
+          default: false
+        is_available:
+          type: boolean
+          default: true
+
+    ItemAddon:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: decimal
+        is_available:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ItemAddonInput:
+      type: object
+      required:
+        - name
+        - price
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: decimal
+        is_available:
+          type: boolean
+          default: true
+
+    RestaurantInput:
+      type: object
+      required:
+        - name
+        - code
+      properties:
+        property_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        type:
+          type: string
+          enum: [FINE_DINING, QUICK_SERVICE, CASUAL_DINING, CAFE, BAR, CLOUD_KITCHEN]
+        description:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        pincode:
+          type: string
+        gstin:
+          type: string
+        fssai_number:
+          type: string
+        gst_percentage:
+          type: number
+          format: decimal
+        service_charge_percentage:
+          type: number
+          format: decimal
+        is_gst_inclusive:
+          type: boolean
+        is_gst_enabled:
+          type: boolean
+        is_service_charge_enabled:
+          type: boolean
+        logo_url:
+          type: string
+        banner_url:
+          type: string
+        opens_at:
+          type: string
+          format: time
+        closes_at:
+          type: string
+          format: time
+        currency:
+          type: string
+        print_kot_on_save:
+          type: boolean
+        print_bill_on_settle:
+          type: boolean
+        kot_print_copies:
+          type: integer
+        bill_print_copies:
+          type: integer
+        invoice_prefix:
+          type: string
+        kot_prefix:
+          type: string
+        order_prefix:
+          type: string
+        is_active:
+          type: boolean
+
+    POSUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        pos_role:
+          type: string
+          enum: [POS_ADMIN, MANAGER, CAPTAIN, CASHIER, CHEF, WAITER]
+        pin_code:
+          type: string
+        can_access_reports:
+          type: boolean
+        can_modify_orders:
+          type: boolean
+        can_apply_discounts:
+          type: boolean
+        can_void_items:
+          type: boolean
+        can_settle_bills:
+          type: boolean
+        can_view_all_orders:
+          type: boolean
+        max_discount_percentage:
+          type: number
+        max_discount_amount:
+          type: number
+        is_active:
+          type: boolean
+        users:
+          type: object
+          properties:
+            id:
+              type: string
+            first_name:
+              type: string
+            last_name:
+              type: string
+            email:
+              type: string
+
+    POSUserInput:
+      type: object
+      required:
+        - user_id
+        - pos_role
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        pos_role:
+          type: string
+          enum: [POS_ADMIN, MANAGER, CAPTAIN, CASHIER, CHEF, WAITER]
+        pin_code:
+          type: string
+        can_access_reports:
+          type: boolean
+        can_modify_orders:
+          type: boolean
+        can_apply_discounts:
+          type: boolean
+        can_void_items:
+          type: boolean
+        can_settle_bills:
+          type: boolean
+        can_view_all_orders:
+          type: boolean
+        max_discount_percentage:
+          type: number
+        max_discount_amount:
+          type: number
+        is_active:
+          type: boolean
+
+    UserRestaurant:
+      type: object
+      properties:
+        pos_user_id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        pos_role:
+          type: string
+        restaurant:
+          $ref: '#/components/schemas/Restaurant'
+
+    KitchenDepartment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kitchen_id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        display_order:
+          type: integer
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        auto_print_kot:
+          type: boolean
+        default_prep_time_minutes:
+          type: integer
+        is_active:
+          type: boolean
+        printers:
+          type: array
+          items:
+            type: object
+            properties:
+              printer_id:
+                type: string
+                format: uuid
+              is_primary:
+                type: boolean
+              print_order:
+                type: integer
+              printers:
+                $ref: '#/components/schemas/Printer'
+
+    KitchenDepartmentInput:
+      type: object
+      required:
+        - kitchen_id
+        - name
+        - code
+      properties:
+        kitchen_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        display_order:
+          type: integer
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        auto_print_kot:
+          type: boolean
+        default_prep_time_minutes:
+          type: integer
+        is_active:
+          type: boolean
+
+    Printer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        printer_type:
+          type: string
+          enum: [THERMAL, DOT_MATRIX, INKJET, LASER]
+        connection_type:
+          type: string
+          enum: [USB, NETWORK, BLUETOOTH, WIFI]
+        ip_address:
+          type: string
+          format: ipv4
+        port:
+          type: integer
+        mac_address:
+          type: string
+        usb_device_path:
+          type: string
+        paper_width:
+          type: integer
+        dpi:
+          type: integer
+        print_logo:
+          type: boolean
+        print_header:
+          type: boolean
+        print_footer:
+          type: boolean
+        header_text:
+          type: string
+        footer_text:
+          type: string
+        font_size:
+          type: string
+          enum: [SMALL, NORMAL, LARGE]
+        bold_item_names:
+          type: boolean
+        is_kot_printer:
+          type: boolean
+        is_bill_printer:
+          type: boolean
+        is_report_printer:
+          type: boolean
+        is_online:
+          type: boolean
+        is_default:
+          type: boolean
+        is_active:
+          type: boolean
+        departments:
+          type: array
+          items:
+            type: object
+            properties:
+              department_id:
+                type: string
+                format: uuid
+              is_primary:
+                type: boolean
+              print_order:
+                type: integer
+              kitchen_departments:
+                $ref: '#/components/schemas/KitchenDepartment'
+
+    PrinterInput:
+      type: object
+      required:
+        - name
+        - printer_type
+        - connection_type
+      properties:
+        name:
+          type: string
+        printer_type:
+          type: string
+          enum: [THERMAL, DOT_MATRIX, INKJET, LASER]
+        connection_type:
+          type: string
+          enum: [USB, NETWORK, BLUETOOTH, WIFI]
+        ip_address:
+          type: string
+          format: ipv4
+        port:
+          type: integer
+        mac_address:
+          type: string
+        usb_device_path:
+          type: string
+        paper_width:
+          type: integer
+        dpi:
+          type: integer
+        print_logo:
+          type: boolean
+        print_header:
+          type: boolean
+        print_footer:
+          type: boolean
+        header_text:
+          type: string
+        footer_text:
+          type: string
+        font_size:
+          type: string
+          enum: [SMALL, NORMAL, LARGE]
+        bold_item_names:
+          type: boolean
+        is_kot_printer:
+          type: boolean
+        is_bill_printer:
+          type: boolean
+        is_report_printer:
+          type: boolean
+        is_online:
+          type: boolean
+        is_default:
+          type: boolean
+        is_active:
+          type: boolean
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        table_id:
+          type: string
+          format: uuid
+        order_number:
+          type: string
+        order_type:
+          type: string
+          enum: [DINE_IN, TAKEAWAY, DELIVERY]
+        customer_name:
+          type: string
+        customer_phone:
+          type: string
+        subtotal:
+          type: number
+        tax_amount:
+          type: number
+        service_charge:
+          type: number
+        discount_amount:
+          type: number
+        total_amount:
+          type: number
+        birthday:
+          type: string
+          format: date
+        anniversary:
+          type: string
+          format: date
+        locality:
+          type: string
+        number_of_person:
+          type: integer
+          default: 1
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, PREPARING, READY, SERVED, COMPLETED, CANCELLED]
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        pos_order_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        kot_tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/KOT'
+
+    OrderInput:
+      type: object
+      required:
+        - order_type
+        - items
+        - subtotal
+        - total_amount
+      properties:
+        table_id:
+          type: string
+          format: uuid
+        order_type:
+          type: string
+          enum: [DINE_IN, TAKEAWAY, DELIVERY]
+        customer_name:
+          type: string
+        customer_phone:
+          type: string
+        subtotal:
+          type: number
+        tax_amount:
+          type: number
+        service_charge:
+          type: number
+        discount_amount:
+          type: number
+        total_amount:
+          type: number
+        birthday:
+          type: string
+          format: date
+        anniversary:
+          type: string
+          format: date
+        locality:
+          type: string
+        number_of_person:
+          type: integer
+          default: 1
+        notes:
+          type: string
+        generate_kot:
+          type: boolean
+          default: true
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - item_id
+              - item_name
+              - quantity
+              - base_price
+              - final_price
+            properties:
+              item_id:
+                type: string
+                format: uuid
+              variant_id:
+                type: string
+                format: uuid
+              department_id:
+                type: string
+                format: uuid
+              item_name:
+                type: string
+              variant_name:
+                type: string
+              quantity:
+                type: integer
+              base_price:
+                type: number
+              final_price:
+                type: number
+              addons:
+                type: array
+                items:
+                  type: object
+              notes:
+                type: string
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        item_id:
+          type: string
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        department_id:
+          type: string
+          format: uuid
+        item_name:
+          type: string
+        variant_name:
+          type: string
+        quantity:
+          type: integer
+        base_price:
+          type: number
+        final_price:
+          type: number
+        addons:
+          type: array
+          items:
+            type: object
+        notes:
+          type: string
+
+    KOT:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        restaurant_id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        department_id:
+          type: string
+          format: uuid
+        printer_id:
+          type: string
+          format: uuid
+        kot_number:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        status:
+          type: string
+          enum: [PENDING, PRINTED, ACKNOWLEDGED, READY]
+        printed_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type: string
+          format: date-time
+        ready_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        printers:
+          $ref: '#/components/schemas/Printer'
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: Error message
+
+  responses:
+    BadRequest:
+      description: Bad request - validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Unauthorized - invalid or missing token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+
